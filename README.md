@@ -9,6 +9,8 @@
 
 **Your clipboard, remembered.** Pastry keeps everything you copy (text, links, images, files) on a glass shelf at the bottom of your screen. Press ⇧⌘V, pick a card, and it's pasted. That's it.
 
+> **New in 1.1: rewritten in Rust.** Same app, same history and settings, but the shelf is on screen in the frame after you press ⇧⌘V (about 2 ms, first open included), and a paste goes out 10 to 40 ms after you press Return instead of waiting for Pastry to hand focus back. It launches about twice as fast as 1.0. Updating keeps your history, settings and Accessibility permission.
+
 ## Why Pastry exists
 
 A clipboard history is a small, basic utility. It shouldn't cost a monthly fee.
@@ -41,7 +43,7 @@ So Pastry is the opposite: **free, open source, no account, no subscription, no 
 <p align="center"><img src="docs/images/keyboard.jpg" alt="Keyboard shortcuts" width="800"></p>
 
 - **Settings you'd expect.** Change the shortcut, choose how long history is kept (a day to forever) and its maximum size, clear history, launch at login, sound on copy, plain-text paste by default, ignored apps, and replay the onboarding tour.
-- **Lightweight.** About 0% CPU when idle, no menu bar icon, no Dock icon. Nothing runs while the shelf is closed.
+- **Lightweight.** Native Rust and AppKit, a 1.5 MB app. About 0% CPU when idle, no menu bar icon, no Dock icon. Apart from watching the clipboard, nothing runs while the shelf is closed.
 
 🎬 Watch the [launch video](https://github.com/mzc6101/pastry/releases/download/v1.0.0/pastry-launch.mp4).
 
@@ -56,21 +58,27 @@ So Pastry is the opposite: **free, open source, no account, no subscription, no 
 ## For developers
 
 ### Build and install
-    ./build.sh               # builds build/Pastry.app, ad-hoc signs it, quits any running Pastry, installs /Applications/Pastry.app
+Pastry is written in Rust (AppKit through [objc2](https://github.com/madsmtm/objc2)). You need a Rust toolchain (`rustup`) and the Xcode Command Line Tools; full Xcode isn't required.
+
+    ./build.sh               # cargo build --release, bundle + sign build/Pastry.app, quit any running Pastry, install /Applications/Pastry.app
     ./build.sh --no-install  # build only
+    ./build.sh --dev         # build "build/Pastry Dev.app" (bundle id com.manavchordia.pastry.dev, separate settings), no install
+    cargo test               # store, clipboard, prefs and suggestion-ranking tests
     open -a Pastry
 
-The build also draws the app icon (`tools/make-icon.swift` -> iconset -> `iconutil`).
+The build also draws the app icon (`tools/make_icon.rs` -> iconset -> `iconutil`). The only Swift left is `helper/PastryModel.swift`, a ~50-line helper for Apple's on-device model (FoundationModels has no C or Objective-C API). The app runs it on demand only while smart suggestions are on, and the build skips it when `swiftc` is missing; suggestions then use the built-in ranker.
+
+Code map: `src/shelf.rs` is the panel, keyboard handling and card virtualization; `src/card.rs` draws the cards and the selection ring; `src/clipboard.rs` handles capture and paste; `src/store.rs` is SQLite; `src/suggest.rs` ranks suggestions; `src/menu.rs` has the context menu, editor, Quick Look and Share; `src/settings.rs`, `src/onboarding.rs`; and `src/glass.rs` holds Liquid Glass surfaces and the Accessibility monitor.
 
 ### Use
-- Cmd-Shift-V (changeable) opens the shelf. Return pastes, Shift-Return pastes plain/rich (inverse of your default), Cmd-1..9 paste a card, Cmd-P pins, Tab toggles Pinned, Backspace deletes the selected card, Esc closes. Right-click a card for Paste / Paste as Plain Text / Copy / Edit Text… / Pin / Open / Reveal in Finder / Quick Look / Share… / Delete.
+- Cmd-Shift-V (changeable) opens the shelf. Return pastes, Shift-Return pastes plain/rich (inverse of your default), Cmd-1..9 paste a card, Cmd-P pins, Tab toggles Pinned, Space previews the selected card (Quick Look), Cmd-C copies it, Cmd-O opens it, Backspace (or Cmd-Backspace) deletes it, Home/End and Page Up/Down jump, Esc closes. Cmd-click picks several cards and Shift-click picks a range; Return pastes them in order. Right-click a card for Paste / Paste as Plain Text / Copy / Edit Text… / Pin / Open / Reveal in Finder / Quick Look / Share… / Delete.
 - Smart suggestions: the right-most three tiles ("Suggested for <App>") are picked from your history for the app you are in, by a fast rule-based ranker that the on-device Apple Intelligence model refines when available (cached per app and history, nothing leaves the Mac). Shift-Right jumps to the first tile, Shift-Left returns to history; Cmd-Right also turns suggestions on if they are off; the sparkles button next to the gear (or Settings > General) turns it off. Clicking elsewhere or switching apps closes it.
 - There is no menu bar item. Settings: gear button on the shelf, Cmd-, , or open Pastry again. Quit: Cmd-Q or Settings > General > Quit.
 - Pasting into other apps needs Accessibility: System Settings > Privacy & Security > Accessibility > add /Applications/Pastry.app. The shelf shows a banner with a button until granted. `build.sh` signs with a self-signed "Pastry Dev" code-signing identity (login keychain) so the grant survives rebuilds; if it is missing it falls back to ad-hoc with a fixed designated requirement. The shelf and Settings poll the trust state live and offer "Relaunch Pastry" when a grant exists but this process predates it.
 - Data: `~/Library/Application Support/Pastry/history.sqlite`; preferences in UserDefaults `com.manavchordia.pastry`.
 
 ### Debug
-`PASTRY_DB=<path>` scratch database, `PASTRY_AUTOSHOW=1` show the shelf at launch, `PASTRY_APPEARANCE=dark|light` force appearance, `PASTRY_NO_GLASS=1` use the pre-macOS-26 material look, `PASTRY_AX_FORCE=missing|stale|trusted` fake the Accessibility banner state, `PASTRY_AUTOSETTINGS=<tab>` open Settings at launch, `PASTRY_AUTOMENU=menu|edit|editsave` open a card menu/editor at launch, `PASTRY_NO_AX_PROMPT=1` skip the one-time Accessibility prompt, `Pastry --dump` list stored items. With `open`, pass `--env VAR=x --stdout file` to see the log.
+`PASTRY_DB=<path>` scratch database, `PASTRY_AUTOSHOW=1` show the shelf at launch, `PASTRY_APPEARANCE=dark|light` force appearance, `PASTRY_NO_GLASS=1` use the pre-macOS-26 material look, `PASTRY_AX_FORCE=missing|stale|trusted` fake the Accessibility banner state, `PASTRY_AUTOSETTINGS=<tab>` open Settings at launch, `PASTRY_AUTOMENU=menu|edit|editsave` open a card menu/editor at launch, `PASTRY_NO_AX_PROMPT=1` skip the one-time Accessibility prompt, `PASTRY_REDUCE_MOTION=1` / `PASTRY_SLOWMO=<factor>` check the animations, `PASTRY_BENCH=1` open and close the shelf six times and log `BENCH` timings (hotkey to first frame, settle, keystroke), `PASTRY_TRACE=1` log launch phases, `PASTRY_ONBOARDING=1` / `PASTRY_ONB_STEP=<0-5>` / `PASTRY_ONB_TOUR=<secs>` force, jump into or auto-walk the onboarding, `Pastry --dump` list stored items. Every paste logs `BENCH paste posted …ms after key`. With `open`, pass `--env VAR=x --stdout file` to see the log.
 
 ### Signing
 Create the identity once: `openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=Pastry\ Dev -addext keyUsage=critical,digitalSignature -addext extendedKeyUsage=critical,codeSigning -keyout k.pem -out c.pem`, then `openssl pkcs12 -export -inkey k.pem -in c.pem -out p.p12 -passout pass:x` and `security import p.p12 -k ~/Library/Keychains/login.keychain-db -P x -T /usr/bin/codesign`.
