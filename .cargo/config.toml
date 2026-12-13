@@ -1,0 +1,8 @@
+# Use Apple's toolchain explicitly: a `cc` earlier on PATH may not be a C compiler.
+[target.aarch64-apple-darwin]
+linker = "/usr/bin/clang"
+[target.x86_64-apple-darwin]
+linker = "/usr/bin/clang"
+[env]
+CC = "/usr/bin/clang"
+MACOSX_DEPLOYMENT_TARGET = "14.0"
