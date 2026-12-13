@@ -1,0 +1,36 @@
+[package]
+name = "pastry"
+version = "1.1.0"
+edition = "2021"
+description = "Pastry: clipboard history manager for macOS"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "Pastry"
+path = "src/main.rs"
+
+[[bin]]
+name = "make-icon"
+path = "tools/make_icon.rs"
+
+[dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-quartz-core = "0.3"
+objc2-quick-look-ui = "0.3"
+objc2-service-management = "0.3"
+objc2-uniform-type-identifiers = "0.3"
+rusqlite = "0.37"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
