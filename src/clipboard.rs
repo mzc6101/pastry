@@ -255,3 +255,59 @@ mod tests {
     #[test]
     fn skip_types() { assert!(should_skip(&["public.utf8-plain-text".into(), "org.nspasteboard.ConcealedType".into()])); }
 }
+
+#[cfg(test)]
+mod round_trip {
+    //! Paste then re-copy must land on the same history item (a bump, not a duplicate), for every kind.
+    //! Writes the general pasteboard, so it saves and restores it:
+    //! `PASTRY_DB=<copy> PASTRY_TEST_TRANSIENT=1 cargo test --bin Pastry -- --ignored round_trip`
+    use super::*;
+    use crate::ffi::checksum;
+
+    fn snapshot() -> Vec<Vec<(String, Vec<u8>)>> {
+        NSPasteboard::generalPasteboard().pasteboardItems().map(|items| items.iter().map(|it| {
+            it.types().iter().filter_map(|t| it.dataForType(&t).map(|d| (t.to_string(), d.to_vec()))).collect()
+        }).collect()).unwrap_or_default()
+    }
+    fn restore(saved: &[Vec<(String, Vec<u8>)>]) {
+        let pb = NSPasteboard::generalPasteboard();
+        pb.clearContents();
+        let items: Vec<Retained<ProtocolObject<dyn NSPasteboardWriting>>> = saved.iter().map(|flavors| {
+            let it = NSPasteboardItem::new();
+            for (t, d) in flavors { it.setData_forType(&NSData::with_bytes(d), &ns(t)); }
+            ProtocolObject::from_retained(it)
+        }).collect();
+        if !items.is_empty() { pb.writeObjects(&NSArray::from_retained_slice(&items)); }
+    }
+
+    #[test]
+    #[ignore]
+    fn paste_then_recopy_is_the_same_item() {
+        let path = std::env::var("PASTRY_DB").expect("set PASTRY_DB to a copy");
+        assert!(env("PASTRY_TEST_TRANSIENT").is_some(), "set PASTRY_TEST_TRANSIENT=1 so clipboard managers skip the writes");
+        let db = rusqlite::Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let store = crate::store::Store::open(&path);
+        let picks: Vec<(i64, String, String)> = db.prepare(
+            "SELECT id, kind, checksum FROM item i WHERE id IN (SELECT max(id) FROM item GROUP BY kind)
+             UNION SELECT id, kind, checksum FROM item WHERE id = (SELECT max(item_id) FROM item_data WHERE uti = 'public.rtf')
+             UNION SELECT id, kind, checksum FROM item WHERE id = (SELECT max(item_id) FROM item_data WHERE uti = ?1)").unwrap()
+            .query_map([crate::store::THUMB_UTI], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().flatten().collect();
+        let saved = snapshot();
+        let mut bad = vec![];
+        for (id, kind, sum) in &picks {
+            let stored = store.flavors(*id);
+            write(&stored, false);
+            let pb = NSPasteboard::generalPasteboard();
+            let on_pb = types(&pb);
+            let clip = finish(read(&pb));
+            let again = clip.as_ref().map(|c| checksum(c.flavors.iter().map(|(t, d)| (t.as_str(), d.as_slice()))));
+            let stored_types: Vec<&str> = stored.iter().map(|(t, _)| t.as_str()).collect();
+            println!("{id} {kind}: stored {stored_types:?} -> pasteboard {on_pb:?} -> {}", if again.as_deref() == Some(sum) { "same item" } else { "DIFFERENT" });
+            if on_pb.iter().any(|t| t == crate::store::THUMB_UTI) { bad.push((*id, "thumbnail leaked to the pasteboard")) }
+            if again.as_deref() != Some(sum.as_str()) { bad.push((*id, "re-copy would not bump")) }
+        }
+        restore(&saved);
+        assert!(!picks.is_empty());
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+}
