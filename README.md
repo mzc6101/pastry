@@ -43,14 +43,14 @@ So Pastry is the opposite: **free, open source, no account, no subscription, no 
 <p align="center"><img src="docs/images/keyboard.jpg" alt="Keyboard shortcuts" width="800"></p>
 
 - **Settings you'd expect.** Change the shortcut, choose how long history is kept (a day to forever) and its maximum size, clear history, launch at login, sound on copy, plain-text paste by default, ignored apps, and replay the onboarding tour.
-- **Lightweight.** Native Rust and AppKit, a 1.5 MB app. About 0% CPU when idle, no menu bar icon, no Dock icon. Apart from watching the clipboard, nothing runs while the shelf is closed.
+- **Lightweight.** Native Rust and AppKit, a 1.5 MB app. About 0% CPU when idle, no menu bar icon, no Dock icon. While the shelf is closed it only watches the clipboard. With smart suggestions on, it also ranks your history for the app you switch to, so the picks are ready when you open the shelf.
 
 🎬 Watch the [launch video](https://github.com/mzc6101/pastry/releases/download/v1.0.0/pastry-launch.mp4).
 
 ## Install
 
 1. **[Download Pastry.dmg](https://github.com/mzc6101/pastry/releases/latest/download/Pastry.dmg)**, open it and drag **Pastry** to **Applications**.
-2. Pastry isn't notarized by Apple yet, so macOS blocks the first launch. Right-click Pastry in Applications → **Open** → **Open**. Or run `xattr -dr com.apple.quarantine /Applications/Pastry.app`.
+2. Pastry isn't notarized by Apple yet, so macOS blocks the first launch. Open **System Settings ▸ Privacy & Security**, scroll down and click **Open Anyway** next to Pastry (on macOS 14 you can instead right-click Pastry → **Open** → **Open**). Or run `xattr -dr com.apple.quarantine /Applications/Pastry.app`.
 3. A short tour walks you through it. Grant Accessibility when asked (System Settings → Privacy & Security → Accessibility) so Pastry can paste for you. Then press ⇧⌘V anywhere.
 
 ---
