@@ -9,7 +9,7 @@
 
 **Your clipboard, remembered.** Pastry keeps everything you copy (text, links, images, files) on a glass shelf at the bottom of your screen. Press ⇧⌘V, pick a card, and it's pasted. That's it.
 
-> **New in 1.1: rewritten in Rust.** Same app, same history and settings, but the shelf is on screen in the frame after you press ⇧⌘V (about 2 ms, first open included), and a paste goes out 10 to 40 ms after you press Return instead of waiting for Pastry to hand focus back. It launches about twice as fast as 1.0. Updating keeps your history, settings and Accessibility permission.
+> **New in 1.1: rewritten in Rust.** Same app, same history and settings, but faster. The shelf is on screen 10 to 30 ms after you press ⇧⌘V, first open included (1.0 took 20 to 100 ms). A paste goes out 10 to 40 ms after you press Return, because you never leave the app you're in (1.0 waited at least 150 ms). It also launches about twice as fast. Updating keeps your history, settings and Accessibility permission.
 
 ## Why Pastry exists
 
