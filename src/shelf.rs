@@ -699,6 +699,7 @@ impl Shelf {
         // NSEvent timestamps share CACurrentMediaTime's clock (seconds since boot): time from the actual key press / click
         let t0 = NSApplication::sharedApplication(mtm()).currentEvent().map(|e| e.timestamp()).filter(|t| *t > 0.0 && *t <= now()).unwrap_or_else(now);
         let store = &crate::app().store;
+        if trace() { log(format!("TRACE paste ids={ids:?} plain={plain}")); }
         let items: Vec<_> = ids.iter().map(|id| store.flavors(*id)).filter(|f| !f.is_empty()).collect();
         let target = self.target();
         self.st.borrow_mut().picked.clear();
